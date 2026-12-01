@@ -1,0 +1,50 @@
+---
+name: Update license
+
+on:
+  schedule:
+    - cron: '0 6 1 1 *'
+      timezone: Asia/Shanghai
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  update:
+    name: Update license
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Update license year
+        id: license
+        uses: FantasticFiasco/action-update-license-year@v3
+        with:
+          token: ${{ github.token }}
+          commitTitle: 'chore: update license year to {{ currentYear }}'
+          commitAuthorName: 'github-actions[bot]'
+          commitAuthorEmail: '41898282+github-actions[bot]@users.noreply.github.com'
+          prTitle: 'chore: update license year to {{ currentYear }}'
+
+      - name: Approve and auto merge
+        if: steps.license.outputs.pullRequestNumber != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr review --approve ${{ steps.license.outputs.pullRequestNumber }}
+          gh pr merge --auto --delete-branch --squash ${{ steps.license.outputs.pullRequestNumber }}
